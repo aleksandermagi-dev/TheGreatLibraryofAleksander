@@ -291,6 +291,80 @@ class MissionControlTests(unittest.TestCase):
         self.assertEqual(health["app_version"], app.APP_VERSION)
         self.assertIn("recovery", health)
 
+    def test_neural_search_logs_session_results_and_observer_event(self):
+        app.add_library_record(
+            {
+                "title": "Citation Discipline",
+                "category": "research",
+                "summary": "Approved reference about attribution and source tracking.",
+                "source": "manual://citation-discipline",
+                "status": "approved",
+            },
+            self.db_path,
+        )
+        result = app.neural_search({"agent_id": "azari", "query": "attribution", "access_type": "retrieval"}, self.db_path)
+        self.assertEqual(result["session"]["agent_id"], "azari")
+        self.assertEqual(result["session"]["access_type"], "retrieval")
+        self.assertEqual(result["results"][0]["citation"], "manual://citation-discipline")
+        events = app.get_state(self.db_path)["events"]
+        self.assertTrue(any(event["continuity_anchor"] == "neural access" for event in events))
+
+    def test_knowledge_upload_request_is_proposal_only(self):
+        before = app.list_library({}, self.db_path)["count"]
+        upload = app.create_knowledge_upload_request(
+            {
+                "agent_id": "astra",
+                "title": "Outreach Reference Candidate",
+                "summary": "Candidate source for future Library review.",
+                "source": "manual://candidate",
+                "attribution": "Astra proposal",
+            },
+            self.db_path,
+        )
+        self.assertEqual(upload["status"], "proposed")
+        self.assertEqual(app.list_library({}, self.db_path)["count"], before)
+
+    def test_knowledge_upload_review_can_apply_to_library(self):
+        upload = app.create_knowledge_upload_request(
+            {"agent_id": "continuity-agent", "title": "Approved Candidate", "summary": "Candidate after user approval."},
+            self.db_path,
+        )
+        reviewed = app.review_knowledge_upload(upload["upload_id"], {"status": "applied", "library_status": "draft"}, self.db_path)
+        self.assertEqual(reviewed["upload"]["status"], "applied")
+        self.assertIsNotNone(reviewed["library_record"])
+        self.assertEqual(reviewed["library_record"]["status"], "draft")
+
+    def test_learning_proposal_review_flow(self):
+        proposal = app.create_learning_proposal(
+            {
+                "agent_id": "azari",
+                "title": "Improve citation routing",
+                "summary": "Propose a stricter source trail for research retrieval.",
+                "evidence": "Observer logs show source trace matters.",
+                "proposed_action": "Add review checklist later.",
+            },
+            self.db_path,
+        )
+        self.assertEqual(proposal["status"], "proposed")
+        reviewed = app.review_learning_proposal(proposal["proposal_id"], {"status": "approved"}, self.db_path)
+        self.assertEqual(reviewed["status"], "approved")
+
+    def test_learning_does_not_directly_alter_library(self):
+        before = app.list_library({}, self.db_path)["count"]
+        app.create_learning_proposal(
+            {"agent_id": "astra", "title": "Learning candidate", "summary": "Proposal only, not a Library write."},
+            self.db_path,
+        )
+        self.assertEqual(app.list_library({}, self.db_path)["count"], before)
+
+    def test_schema_manifest_includes_neural_and_learning_tables(self):
+        manifest = app.schema_manifest(self.db_path)
+        library = next(database for database in manifest["databases"] if database["name"] == "library_core")
+        table_names = {table["name"] for table in library["tables"]}
+        self.assertIn("neural_access_sessions", table_names)
+        self.assertIn("knowledge_upload_requests", table_names)
+        self.assertIn("learning_proposals", table_names)
+
 
 if __name__ == "__main__":
     unittest.main()

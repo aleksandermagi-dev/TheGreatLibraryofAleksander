@@ -22,11 +22,13 @@ DB_PATH = DATA_DIR / "mission_control.sqlite"
 PUBLIC_DIR = BUNDLE_ROOT / "public"
 LOG_DIR = ROOT / "logs"
 LOG_PATH = LOG_DIR / "AgentMissionControl.log"
-APP_VERSION = "Foundation v0.4"
-SCHEMA_VERSION = 4
+APP_VERSION = "Foundation v0.5"
+SCHEMA_VERSION = 5
 SEVERITIES = {"low", "medium", "high", "critical"}
 LIBRARY_STATUSES = {"draft", "approved", "deprecated", "archived"}
 QUARANTINE_REVIEW_STATUSES = {"staged", "reviewed", "approved_for_library", "rejected"}
+NEURAL_ACCESS_TYPES = {"search", "retrieval", "knowledge_upload"}
+LEARNING_PROPOSAL_STATUSES = {"proposed", "approved", "rejected", "applied"}
 VAULT_FILENAMES = {
     "azari": "Azari.sqlite",
     "astra": "Astra.sqlite",
@@ -191,6 +193,8 @@ def backup_database(db_path: Path = DB_PATH) -> Path | None:
 
 def init_db(db_path: Path = DB_PATH) -> None:
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    if db_path.exists() and (db_user_version(db_path) or 0) < SCHEMA_VERSION:
+        backup_database(db_path)
     with connect(db_path) as conn:
         conn.executescript(
             """
@@ -326,6 +330,8 @@ def init_foundation_databases(db_path: Path = DB_PATH) -> None:
 
 
 def init_library_db(path: Path) -> None:
+    if path.exists() and (db_user_version(path) or 0) < SCHEMA_VERSION:
+        backup_database(path)
     with connect(path) as conn:
         conn.executescript(
             """
@@ -360,6 +366,58 @@ def init_library_db(path: Path) -> None:
                 status TEXT NOT NULL DEFAULT 'placeholder',
                 notes TEXT,
                 created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS neural_access_sessions (
+                session_id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                access_type TEXT NOT NULL,
+                query TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'logged',
+                created_at TEXT NOT NULL,
+                notes TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS neural_access_results (
+                result_id TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL,
+                record_id TEXT,
+                title TEXT NOT NULL,
+                summary TEXT,
+                source TEXT,
+                citation TEXT,
+                attribution TEXT,
+                relevance_score INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS knowledge_upload_requests (
+                upload_id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                source TEXT,
+                source_type TEXT,
+                attribution TEXT,
+                citation TEXT,
+                status TEXT NOT NULL DEFAULT 'proposed',
+                created_at TEXT NOT NULL,
+                reviewed_at TEXT,
+                notes TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS learning_proposals (
+                proposal_id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL,
+                title TEXT NOT NULL,
+                proposal_type TEXT NOT NULL DEFAULT 'learning',
+                summary TEXT NOT NULL,
+                evidence TEXT,
+                proposed_action TEXT,
+                status TEXT NOT NULL DEFAULT 'proposed',
+                created_at TEXT NOT NULL,
+                reviewed_at TEXT,
+                notes TEXT
             );
             """
         )
@@ -841,8 +899,8 @@ def foundation_map(db_path: Path = DB_PATH) -> dict:
             {"name": "Observer Database", "kind": "database", "path": str(observer_db_path(db_path)), "purpose": "Decisions, drift, lineage, influences, and event history."},
             {"name": "Quarantine Database", "kind": "database", "path": str(quarantine_db_path(db_path)), "purpose": "Unverified imports and candidate material before approval."},
             {"name": "Agent Vaults", "kind": "database-set", "path": str(agent_vault_dir(db_path)), "purpose": "Separate per-agent notes, boundaries, preferences, and memory candidates."},
-            {"name": "Learning Layer", "kind": "placeholder", "path": str(library_db_path(db_path)), "purpose": "Future routing/indexing hook only."},
-            {"name": "Neural Access Layer", "kind": "placeholder", "path": str(library_db_path(db_path)), "purpose": "Future retrieval/access hook only."},
+            {"name": "Learning Layer", "kind": "proposal-system", "path": str(library_db_path(db_path)), "purpose": "Future assisted learning proposals only. User approval required before Library changes."},
+            {"name": "Neural Access Layer", "kind": "controlled-access", "path": str(library_db_path(db_path)), "purpose": "Logged Library search, retrieval, attribution, citation, and source tracking."},
             {"name": "Export / Continuity Systems", "kind": "system", "path": str(db_path), "purpose": "Reports, continuity packets, backups, and handoffs."},
         ],
         "guardrails": [
@@ -858,7 +916,7 @@ def schema_manifest(db_path: Path = DB_PATH) -> dict:
     init_foundation_databases(db_path)
     purpose_by_db = {
         "mission_control": "Control console registry, tasks, handoffs, messages, metrics, and UI state.",
-        "library_core": "Approved shared knowledge and future learning/neural placeholders.",
+        "library_core": "Approved shared knowledge, controlled Neural Access logs, knowledge upload requests, and Learning Layer proposals.",
         "observer": "Decisions, drift, lineage, influence, and event history.",
         "quarantine": "Unverified imports, candidate memories, and staged experimental information.",
     }
@@ -1265,6 +1323,246 @@ def list_library(params: dict[str, list[str]] | None = None, db_path: Path = DB_
         record["tags"] = json.loads(record.pop("tags_json") or "[]")
         filtered.append(record)
     return {"count": len(filtered), "records": filtered}
+
+
+def neural_search(data: dict, db_path: Path = DB_PATH) -> dict:
+    access_type = data.get("access_type", "search")
+    if access_type not in NEURAL_ACCESS_TYPES:
+        access_type = "search"
+    agent_id = data.get("agent_id", "continuity-agent")
+    query = data["query"].strip()
+    session_id = new_id("nas")
+    now = utc_now()
+    library = list_library({"q": [query], "status": [data.get("status", "approved") if data.get("approved_only", True) else ""]}, db_path)
+    if not library["records"] and data.get("approved_only", True):
+        library = list_library({"q": [query]}, db_path)
+    with connect(library_db_path(db_path)) as conn:
+        conn.execute(
+            "INSERT INTO neural_access_sessions (session_id, agent_id, access_type, query, status, created_at, notes) VALUES (?, ?, ?, ?, 'logged', ?, ?)",
+            (session_id, agent_id, access_type, query, now, data.get("notes")),
+        )
+        stored_results = []
+        for index, record in enumerate(library["records"][:20]):
+            result_id = new_id("nar")
+            citation = record.get("source") or record["title"]
+            conn.execute(
+                """
+                INSERT INTO neural_access_results (
+                    result_id, session_id, record_id, title, summary, source, citation,
+                    attribution, relevance_score, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    result_id,
+                    session_id,
+                    record["record_id"],
+                    record["title"],
+                    record["summary"],
+                    record.get("source"),
+                    citation,
+                    f"Library Core record {record['record_id']}",
+                    max(100 - index * 5, 1),
+                    now,
+                ),
+            )
+            stored_results.append(row(conn, "SELECT * FROM neural_access_results WHERE result_id = ?", (result_id,)))
+        session = row(conn, "SELECT * FROM neural_access_sessions WHERE session_id = ?", (session_id,))
+    add_observer_event(
+        {
+            "agent_id": agent_id,
+            "event_type": "tool_used",
+            "event_summary": f"Neural Access {access_type} logged.",
+            "source_context": query,
+            "confidence": "medium",
+            "severity": "medium",
+            "continuity_anchor": "neural access",
+        },
+        db_path,
+    )
+    return {"session": session, "results": stored_results}
+
+
+def list_neural_access(params: dict[str, list[str]] | None = None, db_path: Path = DB_PATH) -> dict:
+    params = params or {}
+    agent_id = params.get("agent_id", [""])[0]
+    with connect(library_db_path(db_path)) as conn:
+        sessions = rows(conn, "SELECT * FROM neural_access_sessions ORDER BY created_at DESC LIMIT 80")
+        results = rows(conn, "SELECT * FROM neural_access_results ORDER BY created_at DESC LIMIT 200")
+    if agent_id:
+        sessions = [session for session in sessions if session["agent_id"] == agent_id]
+        session_ids = {session["session_id"] for session in sessions}
+        results = [result for result in results if result["session_id"] in session_ids]
+    return {"sessions": sessions, "results": results}
+
+
+def create_knowledge_upload_request(data: dict, db_path: Path = DB_PATH) -> dict:
+    upload_id = new_id("upload")
+    now = utc_now()
+    with connect(library_db_path(db_path)) as conn:
+        conn.execute(
+            """
+            INSERT INTO knowledge_upload_requests (
+                upload_id, agent_id, title, summary, source, source_type, attribution,
+                citation, status, created_at, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'proposed', ?, ?)
+            """,
+            (
+                upload_id,
+                data.get("agent_id", "continuity-agent"),
+                data["title"],
+                data["summary"],
+                data.get("source"),
+                data.get("source_type"),
+                data.get("attribution"),
+                data.get("citation"),
+                now,
+                data.get("notes"),
+            ),
+        )
+        upload = row(conn, "SELECT * FROM knowledge_upload_requests WHERE upload_id = ?", (upload_id,))
+    add_observer_event(
+        {
+            "agent_id": upload["agent_id"],
+            "event_type": "decision_made",
+            "event_summary": f"Knowledge upload proposed: {upload['title']}",
+            "source_context": upload["summary"][:500],
+            "confidence": "medium",
+            "severity": "medium",
+            "continuity_anchor": "knowledge upload proposal",
+        },
+        db_path,
+    )
+    return upload
+
+
+def review_knowledge_upload(upload_id: str, data: dict, db_path: Path = DB_PATH) -> dict:
+    status = data.get("status", "approved")
+    if status not in LEARNING_PROPOSAL_STATUSES:
+        status = "approved"
+    now = utc_now()
+    created_record = None
+    with connect(library_db_path(db_path)) as conn:
+        upload = row(conn, "SELECT * FROM knowledge_upload_requests WHERE upload_id = ?", (upload_id,))
+        if not upload:
+            raise ValueError("Knowledge upload request not found")
+        conn.execute(
+            "UPDATE knowledge_upload_requests SET status = ?, reviewed_at = ?, notes = ? WHERE upload_id = ?",
+            (status, now, data.get("notes", upload.get("notes")), upload_id),
+        )
+        updated = row(conn, "SELECT * FROM knowledge_upload_requests WHERE upload_id = ?", (upload_id,))
+    if status == "applied":
+        created_record = add_library_record(
+            {
+                "title": data.get("title") or updated["title"],
+                "category": data.get("category", "agent-upload"),
+                "summary": updated["summary"],
+                "source": updated["source"],
+                "source_type": updated["source_type"],
+                "status": data.get("library_status", "draft"),
+                "confidence": data.get("confidence", "medium"),
+                "tags": data.get("tags", ["neural-access", "approved-upload"]),
+                "notes": f"Promoted from knowledge upload request {upload_id}. Attribution: {updated.get('attribution') or 'not specified'}. Citation: {updated.get('citation') or 'not specified'}.",
+            },
+            db_path,
+        )
+    add_observer_event(
+        {
+            "agent_id": updated["agent_id"],
+            "event_type": "decision_made",
+            "event_summary": f"Knowledge upload reviewed: {status}.",
+            "source_context": updated["title"],
+            "confidence": "high",
+            "severity": "medium" if status in {"approved", "applied"} else "high",
+            "continuity_anchor": "knowledge upload approval",
+            "notes": "Library record created only for applied uploads." if created_record else None,
+        },
+        db_path,
+    )
+    return {"upload": updated, "library_record": created_record}
+
+
+def list_learning(params: dict[str, list[str]] | None = None, db_path: Path = DB_PATH) -> dict:
+    params = params or {}
+    agent_id = params.get("agent_id", [""])[0]
+    status = params.get("status", [""])[0]
+    with connect(library_db_path(db_path)) as conn:
+        proposals = rows(conn, "SELECT * FROM learning_proposals ORDER BY created_at DESC LIMIT 100")
+        uploads = rows(conn, "SELECT * FROM knowledge_upload_requests ORDER BY created_at DESC LIMIT 100")
+    if agent_id:
+        proposals = [item for item in proposals if item["agent_id"] == agent_id]
+        uploads = [item for item in uploads if item["agent_id"] == agent_id]
+    if status:
+        proposals = [item for item in proposals if item["status"] == status]
+        uploads = [item for item in uploads if item["status"] == status]
+    return {"proposals": proposals, "upload_requests": uploads}
+
+
+def create_learning_proposal(data: dict, db_path: Path = DB_PATH) -> dict:
+    proposal_id = new_id("learn")
+    now = utc_now()
+    with connect(library_db_path(db_path)) as conn:
+        conn.execute(
+            """
+            INSERT INTO learning_proposals (
+                proposal_id, agent_id, title, proposal_type, summary, evidence,
+                proposed_action, status, created_at, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'proposed', ?, ?)
+            """,
+            (
+                proposal_id,
+                data.get("agent_id", "continuity-agent"),
+                data["title"],
+                data.get("proposal_type", "learning"),
+                data["summary"],
+                data.get("evidence"),
+                data.get("proposed_action"),
+                now,
+                data.get("notes"),
+            ),
+        )
+        proposal = row(conn, "SELECT * FROM learning_proposals WHERE proposal_id = ?", (proposal_id,))
+    add_observer_event(
+        {
+            "agent_id": proposal["agent_id"],
+            "event_type": "decision_made",
+            "event_summary": f"Learning proposal created: {proposal['title']}",
+            "source_context": proposal["summary"][:500],
+            "confidence": "medium",
+            "severity": "medium",
+            "continuity_anchor": "learning proposal",
+        },
+        db_path,
+    )
+    return proposal
+
+
+def review_learning_proposal(proposal_id: str, data: dict, db_path: Path = DB_PATH) -> dict:
+    status = data.get("status", "approved")
+    if status not in LEARNING_PROPOSAL_STATUSES:
+        status = "approved"
+    now = utc_now()
+    with connect(library_db_path(db_path)) as conn:
+        proposal = row(conn, "SELECT * FROM learning_proposals WHERE proposal_id = ?", (proposal_id,))
+        if not proposal:
+            raise ValueError("Learning proposal not found")
+        conn.execute(
+            "UPDATE learning_proposals SET status = ?, reviewed_at = ?, notes = ? WHERE proposal_id = ?",
+            (status, now, data.get("notes", proposal.get("notes")), proposal_id),
+        )
+        updated = row(conn, "SELECT * FROM learning_proposals WHERE proposal_id = ?", (proposal_id,))
+    add_observer_event(
+        {
+            "agent_id": updated["agent_id"],
+            "event_type": "decision_made",
+            "event_summary": f"Learning proposal reviewed: {status}.",
+            "source_context": updated["title"],
+            "confidence": "high",
+            "severity": "medium" if status == "approved" else "high",
+            "continuity_anchor": "learning approval",
+        },
+        db_path,
+    )
+    return updated
 
 
 def add_library_record(data: dict, db_path: Path = DB_PATH) -> dict:
@@ -1764,6 +2062,12 @@ class MissionControlHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/library":
             self.send_json(list_library(parse_qs(parsed.query)))
             return
+        if parsed.path == "/api/neural-access":
+            self.send_json(list_neural_access(parse_qs(parsed.query)))
+            return
+        if parsed.path == "/api/learning":
+            self.send_json(list_learning(parse_qs(parsed.query)))
+            return
         if parsed.path == "/api/vaults":
             self.send_json(vault_status())
             return
@@ -1812,7 +2116,18 @@ class MissionControlHandler(SimpleHTTPRequestHandler):
                 "/api/databases/backup-all": backup_all_databases,
                 "/api/recovery-bundle": create_recovery_bundle,
                 "/api/library": add_library_record,
+                "/api/neural-access/search": neural_search,
+                "/api/neural-access/uploads": create_knowledge_upload_request,
+                "/api/learning/proposals": create_learning_proposal,
             }
+            if parsed.path.startswith("/api/neural-access/uploads/") and parsed.path.endswith("/review"):
+                upload_id = parsed.path.removeprefix("/api/neural-access/uploads/").removesuffix("/review").strip("/")
+                self.send_json(review_knowledge_upload(upload_id, data))
+                return
+            if parsed.path.startswith("/api/learning/proposals/") and parsed.path.endswith("/review"):
+                proposal_id = parsed.path.removeprefix("/api/learning/proposals/").removesuffix("/review").strip("/")
+                self.send_json(review_learning_proposal(proposal_id, data))
+                return
             if parsed.path.startswith("/api/vaults/") and parsed.path.endswith("/notes"):
                 agent_id = parsed.path.removeprefix("/api/vaults/").removesuffix("/notes").strip("/")
                 self.send_json(add_vault_note(agent_id, data))

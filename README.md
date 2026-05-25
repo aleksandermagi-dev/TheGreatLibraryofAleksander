@@ -72,7 +72,9 @@ If the database already exists when the server starts, a backup is written to `d
 - Quarantine vault for future archive staging
 - Library Core for approved reference knowledge
 - Agent vault databases with separated local notes, preferences, boundaries, and memory candidates
-- Learning Layer and Neural Access Layer placeholders only, with no model training or embeddings
+- Neural Access Layer for controlled Library search/retrieval with citations, attribution, source tracking, and Observer logging
+- Learning Layer proposal queue for agent-specific assisted learning ideas, with no model training, embeddings, autonomous Library writes, or memory mutation
+- Knowledge upload requests that stay proposed until reviewed/applied
 - Handoff packets, notes, tasks, and group/direct coordination messages
 - Agent profile editing with clone activation guardrails
 - Manual observer event logging from the dashboard

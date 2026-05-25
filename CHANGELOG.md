@@ -1,5 +1,9 @@
 # Changelog
 
+## Foundation v0.5
+
+- Added controlled Neural Access sessions, cited Library retrieval results, knowledge upload requests, and proposal-only Learning Layer workflows.
+
 ## Foundation v0.4
 
 - Added database integrity checks, schema manifest export, recovery bundles, recovery status, quarantine review workflow, vault boundaries, and broader write auditing.

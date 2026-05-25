@@ -219,7 +219,8 @@ label {
 
 .overview,
 .chat-grid,
-.library-grid {
+.library-grid,
+.access-grid {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) minmax(360px, 1.2fr);
   gap: 14px;
@@ -236,7 +237,8 @@ label {
 }
 
 .foundation-panel,
-.vault-panel {
+.vault-panel,
+.learning-panel {
   margin-bottom: 14px;
 }
 
@@ -463,6 +465,21 @@ label {
   grid-template-columns: minmax(220px, 1.4fr) repeat(6, minmax(130px, 1fr));
 }
 
+.access-controls,
+.learning-grid {
+  grid-template-columns: repeat(2, minmax(160px, 1fr));
+}
+
+.access-grid textarea,
+.learning-grid textarea {
+  margin-top: 10px;
+}
+
+.learning-grid {
+  display: grid;
+  gap: 14px;
+}
+
 .packet-preview,
 .raw-json {
   max-height: 390px;
@@ -550,9 +567,11 @@ label {
   .overview,
   .chat-grid,
   .library-grid,
+  .access-grid,
   .command-grid,
   .lower-grid,
   .search-controls,
+  .learning-grid,
   .advanced-grid,
   .foundation-map,
   .database-health {

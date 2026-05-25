@@ -126,6 +126,60 @@
         </div>
       </section>
 
+      <section class="access-grid">
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Neural Access Layer</h3>
+            <button id="runNeuralSearch">Search Library</button>
+          </div>
+          <div class="search-controls access-controls">
+            <select id="neuralAgent"></select>
+            <select id="neuralAccessType">
+              <option value="search">Search</option>
+              <option value="retrieval">Retrieval</option>
+            </select>
+          </div>
+          <textarea id="neuralQuery" rows="3" placeholder="Ask for approved Library references with source tracking..."></textarea>
+          <div id="neuralResults" class="compact-feed"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Knowledge Upload Request</h3>
+          </div>
+          <form id="knowledgeUploadForm" class="tab-panel active">
+            <select name="agent_id" id="uploadAgent"></select>
+            <input name="title" placeholder="Proposed reference title" />
+            <textarea name="summary" rows="4" placeholder="Summary proposed for Library review..."></textarea>
+            <input name="source" placeholder="Source" />
+            <input name="source_type" placeholder="Source type" />
+            <input name="attribution" placeholder="Attribution" />
+            <input name="citation" placeholder="Citation" />
+            <textarea name="notes" rows="3" placeholder="Review notes"></textarea>
+            <button type="submit">Propose Upload</button>
+          </form>
+        </div>
+      </section>
+
+      <section class="panel learning-panel">
+        <div class="panel-head">
+          <h3>Learning Layer</h3>
+          <select id="learningFilterAgent"></select>
+        </div>
+        <div class="learning-grid">
+          <form id="learningProposalForm" class="tab-panel active">
+            <select name="agent_id" id="learningAgent"></select>
+            <input name="title" placeholder="Proposal title" />
+            <input name="proposal_type" placeholder="Proposal type: routing, preference, research..." />
+            <textarea name="summary" rows="4" placeholder="What the learning system proposes..."></textarea>
+            <textarea name="evidence" rows="3" placeholder="Evidence or source trail"></textarea>
+            <textarea name="proposed_action" rows="3" placeholder="Proposed action after user approval"></textarea>
+            <textarea name="notes" rows="3" placeholder="Notes"></textarea>
+            <button type="submit">Create Proposal</button>
+          </form>
+          <div id="learningFeed" class="compact-feed"></div>
+        </div>
+      </section>
+
       <section class="panel vault-panel">
         <div class="panel-head">
           <h3>Agent Vaults</h3>

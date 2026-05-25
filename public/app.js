@@ -5,6 +5,8 @@ let databaseHealth = [];
 let integrityResults = null;
 let vaults = { vaults: [] };
 let currentVaultDetail = null;
+let neuralAccess = { sessions: [], results: [] };
+let learningState = { proposals: [], upload_requests: [] };
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
@@ -41,6 +43,7 @@ function render() {
   renderDatabaseHealth();
   renderIntegrityResults();
   renderRecipients();
+  renderLayerAgentOptions();
   renderVaultAgents();
   renderEventTypes();
   renderSearchOptions();
@@ -52,6 +55,8 @@ function render() {
   renderVault();
   renderVaultStatus();
   renderVaultDetail();
+  renderNeuralAccess();
+  renderLearning();
   renderAttractors();
   renderAdvanced();
   fillAgentForm();
@@ -298,6 +303,21 @@ function renderRecipients() {
   $("#chatChannel").value = options.some((option) => option.includes(`value="${currentChannel}"`)) ? currentChannel : "all";
 }
 
+function renderLayerAgentOptions() {
+  const activeAgents = state.agents.filter((agent) => agent.agent_id !== "experimental-clone");
+  const options = activeAgents.map((agent) => `<option value="${agent.agent_id}">${escapeHtml(agent.name)}</option>`).join("");
+  const filterOptions = [`<option value="">All active agents</option>`, options].join("");
+  preserveSelect("#neuralAgent", options);
+  preserveSelect("#uploadAgent", options);
+  preserveSelect("#learningAgent", options);
+  preserveSelect("#learningFilterAgent", filterOptions);
+  ["#neuralAgent", "#uploadAgent", "#learningAgent"].forEach((selector) => {
+    if (!$(selector).value) {
+      $(selector).value = selectedAgentId === "experimental-clone" ? "continuity-agent" : selectedAgentId;
+    }
+  });
+}
+
 function renderVaultAgents() {
   const options = state.agents.map((agent) => `<option value="${agent.agent_id}">${escapeHtml(agent.name)}</option>`).join("");
   preserveSelect("#vaultAgent", options);
@@ -342,6 +362,55 @@ function renderVaultDetail() {
       (note) => `<article class="message"><strong>Vault note</strong><p>${escapeHtml(note.body)}</p><div class="event-meta">${formatDate(note.created_at)}</div></article>`
     ),
   ].join("");
+}
+
+function renderNeuralAccess() {
+  const resultBySession = neuralAccess.results.reduce((grouped, result) => {
+    grouped[result.session_id] = grouped[result.session_id] || [];
+    grouped[result.session_id].push(result);
+    return grouped;
+  }, {});
+  $("#neuralResults").innerHTML = neuralAccess.sessions.length
+    ? neuralAccess.sessions
+        .slice(0, 12)
+        .map((session) => {
+          const results = resultBySession[session.session_id] || [];
+          return `
+            <article class="message">
+              <strong>${escapeHtml(labelForRecipient(session.agent_id))} · ${escapeHtml(session.access_type)}</strong>
+              <p>${escapeHtml(session.query)}</p>
+              <div class="event-meta">${formatDate(session.created_at)} · ${results.length} cited result${results.length === 1 ? "" : "s"}</div>
+              ${results
+                .slice(0, 4)
+                .map((result) => `<p>${escapeHtml(result.title)} · ${escapeHtml(result.citation || result.source || "No citation")}</p>`)
+                .join("")}
+            </article>
+          `;
+        })
+        .join("")
+    : `<p class="event-meta">No Neural Access sessions yet.</p>`;
+}
+
+function renderLearning() {
+  const items = [
+    ...learningState.proposals.map((item) => ({ ...item, kind: "Learning proposal" })),
+    ...learningState.upload_requests.map((item) => ({ ...item, kind: "Upload request" })),
+  ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  $("#learningFeed").innerHTML = items.length
+    ? items
+        .map(
+          (item) => `
+          <article class="message">
+            <strong>${escapeHtml(item.kind)} · ${escapeHtml(item.title)}</strong>
+            <p>${escapeHtml(item.summary)}</p>
+            <div class="event-meta">
+              ${escapeHtml(labelForRecipient(item.agent_id))} · ${escapeHtml(item.status)} · ${formatDate(item.created_at)}
+            </div>
+          </article>
+        `
+        )
+        .join("")
+    : `<p class="event-meta">No learning proposals or upload requests yet.</p>`;
 }
 
 function renderEventTypes() {
@@ -565,6 +634,53 @@ function bindForms() {
     await refresh();
   });
 
+  $("#knowledgeUploadForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const title = formValue(form, "title");
+    const summary = formValue(form, "summary");
+    if (!title || !summary) return;
+    await api("/api/neural-access/uploads", {
+      method: "POST",
+      body: JSON.stringify({
+        agent_id: formValue(form, "agent_id"),
+        title,
+        summary,
+        source: formValue(form, "source"),
+        source_type: formValue(form, "source_type"),
+        attribution: formValue(form, "attribution"),
+        citation: formValue(form, "citation"),
+        notes: formValue(form, "notes"),
+      }),
+    });
+    form.reset();
+    await loadLearning();
+    await refresh();
+  });
+
+  $("#learningProposalForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const title = formValue(form, "title");
+    const summary = formValue(form, "summary");
+    if (!title || !summary) return;
+    await api("/api/learning/proposals", {
+      method: "POST",
+      body: JSON.stringify({
+        agent_id: formValue(form, "agent_id"),
+        title,
+        proposal_type: formValue(form, "proposal_type") || "learning",
+        summary,
+        evidence: formValue(form, "evidence"),
+        proposed_action: formValue(form, "proposed_action"),
+        notes: formValue(form, "notes"),
+      }),
+    });
+    form.reset();
+    await loadLearning();
+    await refresh();
+  });
+
   $("#vaultNoteForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -620,6 +736,8 @@ function bindExports() {
   $("#runIntegrity").addEventListener("click", loadIntegrity);
   $("#runSearch").addEventListener("click", runSearch);
   $("#searchLibrary").addEventListener("click", loadLibrary);
+  $("#runNeuralSearch").addEventListener("click", runNeuralSearch);
+  $("#learningFilterAgent").addEventListener("change", loadLearning);
   $("#chatChannel").addEventListener("change", renderChat);
   $("#vaultAgent").addEventListener("change", async () => {
     selectedVaultAgentId = $("#vaultAgent").value;
@@ -707,6 +825,35 @@ async function loadLibrary() {
     : `<p class="event-meta">No Library Core records yet.</p>`;
 }
 
+async function runNeuralSearch() {
+  const query = $("#neuralQuery").value.trim();
+  if (!query) return;
+  const response = await api("/api/neural-access/search", {
+    method: "POST",
+    body: JSON.stringify({
+      agent_id: $("#neuralAgent").value || "continuity-agent",
+      access_type: $("#neuralAccessType").value || "search",
+      query,
+      approved_only: true,
+    }),
+  });
+  neuralAccess.sessions = [response.session, ...neuralAccess.sessions.filter((item) => item.session_id !== response.session.session_id)];
+  neuralAccess.results = [...response.results, ...neuralAccess.results];
+  renderNeuralAccess();
+  await refresh();
+}
+
+async function loadNeuralAccess() {
+  neuralAccess = await api("/api/neural-access");
+  renderNeuralAccess();
+}
+
+async function loadLearning() {
+  const params = new URLSearchParams({ agent_id: $("#learningFilterAgent").value || "" });
+  learningState = await api(`/api/learning?${params.toString()}`);
+  renderLearning();
+}
+
 async function loadVaults() {
   vaults = await api("/api/vaults");
   if (!vaults.vaults.some((vault) => vault.agent.agent_id === selectedVaultAgentId)) {
@@ -751,5 +898,7 @@ refresh().then(() => {
   loadDatabaseHealth();
   loadIntegrity();
   loadLibrary();
+  loadNeuralAccess();
+  loadLearning();
   loadVaults();
 });
