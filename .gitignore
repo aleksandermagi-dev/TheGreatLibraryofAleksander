@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+build/
+AgentMissionControl.spec
+logs/
+dist/
+dist/logs/
+data/*.sqlite
+data/*.sqlite-*
+data/backups/
+data/agent_vaults/
+data/recovery_bundles/

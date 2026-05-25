@@ -1,0 +1,17 @@
+# Changelog
+
+## Foundation v0.4
+
+- Added database integrity checks, schema manifest export, recovery bundles, recovery status, quarantine review workflow, vault boundaries, and broader write auditing.
+
+## Foundation v0.3
+
+- Split the foundation into control, Library Core, Observer, Quarantine, and per-agent vault databases.
+
+## Foundation v0.2
+
+- Added chat-style agent room, continuity packet preview, guardrail dashboard, search, backup/export controls, and advanced diagnostics.
+
+## Foundation v0.1
+
+- Created the first Agent Mission Control foundation with SQLite registry, observer events, quarantine vault, attractors, tasks, handoffs, notes, and local browser UI.
