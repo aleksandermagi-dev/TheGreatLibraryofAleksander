@@ -1,5 +1,9 @@
 # Changelog
 
+## Foundation v0.7.1
+
+- Stabilized database health reporting so latest backups are scoped to the matching database file.
+
 ## Foundation v0.7
 
 - Added Control Center roll-call reports, alert summaries, Observer stability context, and Markdown export for "Okay everyone, report."

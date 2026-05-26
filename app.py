@@ -22,7 +22,7 @@ DB_PATH = DATA_DIR / "mission_control.sqlite"
 PUBLIC_DIR = BUNDLE_ROOT / "public"
 LOG_DIR = ROOT / "logs"
 LOG_PATH = LOG_DIR / "AgentMissionControl.log"
-APP_VERSION = "Foundation v0.7"
+APP_VERSION = "Foundation v0.7.1"
 SCHEMA_VERSION = 6
 SEVERITIES = {"low", "medium", "high", "critical"}
 LIBRARY_STATUSES = {"draft", "approved", "deprecated", "archived"}
@@ -770,7 +770,7 @@ def latest_backup(db_path: Path = DB_PATH) -> str | None:
     backup_dir = db_path.parent / "backups"
     if not backup_dir.exists():
         return None
-    backups = sorted(backup_dir.glob("*.sqlite"), key=lambda path: path.stat().st_mtime, reverse=True)
+    backups = sorted(backup_dir.glob(f"{db_path.stem}-*.sqlite"), key=lambda path: path.stat().st_mtime, reverse=True)
     return str(backups[0]) if backups else None
 
 

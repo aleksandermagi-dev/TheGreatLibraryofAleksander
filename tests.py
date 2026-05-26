@@ -227,6 +227,12 @@ class MissionControlTests(unittest.TestCase):
         self.assertIn("quarantine", names)
         self.assertIn("vault:azari", names)
 
+    def test_latest_backup_is_scoped_to_database_stem(self):
+        library_backup = app.backup_database(app.library_db_path(self.db_path))
+        self.assertIsNotNone(library_backup)
+        self.assertEqual(app.latest_backup(app.library_db_path(self.db_path)), str(library_backup))
+        self.assertIsNone(app.latest_backup(app.observer_db_path(self.db_path)))
+
     def test_foundation_map_has_placeholders_and_guardrails(self):
         foundation = app.foundation_map(self.db_path)
         names = {component["name"] for component in foundation["components"]}
