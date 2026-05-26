@@ -361,9 +361,29 @@ class MissionControlTests(unittest.TestCase):
         manifest = app.schema_manifest(self.db_path)
         library = next(database for database in manifest["databases"] if database["name"] == "library_core")
         table_names = {table["name"] for table in library["tables"]}
+        self.assertIn("learning_systems", table_names)
         self.assertIn("neural_access_sessions", table_names)
         self.assertIn("knowledge_upload_requests", table_names)
         self.assertIn("learning_proposals", table_names)
+
+    def test_learning_systems_are_seeded_per_agent(self):
+        learning = app.list_learning({}, self.db_path)
+        systems = {system["agent_id"]: system for system in learning["systems"]}
+        self.assertEqual(systems["azari"]["name"], "Azari Learning")
+        self.assertEqual(systems["astra"]["name"], "Astra Learning")
+        self.assertEqual(systems["continuity-agent"]["name"], "Continuity Learning")
+        self.assertEqual(systems["experimental-clone"]["status"], "locked")
+
+    def test_locked_experimental_learning_rejects_proposals(self):
+        with self.assertRaises(ValueError):
+            app.create_learning_proposal(
+                {
+                    "agent_id": "experimental-clone",
+                    "title": "Should stay locked",
+                    "summary": "Experimental Learning is visible but inactive.",
+                },
+                self.db_path,
+            )
 
 
 if __name__ == "__main__":

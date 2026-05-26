@@ -6,7 +6,7 @@ let integrityResults = null;
 let vaults = { vaults: [] };
 let currentVaultDetail = null;
 let neuralAccess = { sessions: [], results: [] };
-let learningState = { proposals: [], upload_requests: [] };
+let learningState = { systems: [], proposals: [], upload_requests: [] };
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
@@ -392,11 +392,25 @@ function renderNeuralAccess() {
 }
 
 function renderLearning() {
+  const systems = learningState.systems || [];
   const items = [
     ...learningState.proposals.map((item) => ({ ...item, kind: "Learning proposal" })),
     ...learningState.upload_requests.map((item) => ({ ...item, kind: "Upload request" })),
   ].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-  $("#learningFeed").innerHTML = items.length
+  const systemCards = systems.length
+    ? systems
+        .map(
+          (system) => `
+          <article class="message learning-system ${system.status}">
+            <strong>${escapeHtml(system.name)}</strong>
+            <p>${escapeHtml(system.purpose)}</p>
+            <div class="event-meta">${escapeHtml(system.status)} · ${escapeHtml(system.allowed_actions)} · ${escapeHtml(system.guardrails)}</div>
+          </article>
+        `
+        )
+        .join("")
+    : `<p class="event-meta">Learning systems are initializing.</p>`;
+  const activity = items.length
     ? items
         .map(
           (item) => `
@@ -411,6 +425,7 @@ function renderLearning() {
         )
         .join("")
     : `<p class="event-meta">No learning proposals or upload requests yet.</p>`;
+  $("#learningFeed").innerHTML = systemCards + activity;
 }
 
 function renderEventTypes() {

@@ -1,5 +1,9 @@
 # Changelog
 
+## Foundation v0.6
+
+- Added per-agent Learning Layer systems for Azari, Astra, Continuity, and locked Experimental Learning.
+
 ## Foundation v0.5
 
 - Added controlled Neural Access sessions, cited Library retrieval results, knowledge upload requests, and proposal-only Learning Layer workflows.

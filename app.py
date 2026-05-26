@@ -22,13 +22,14 @@ DB_PATH = DATA_DIR / "mission_control.sqlite"
 PUBLIC_DIR = BUNDLE_ROOT / "public"
 LOG_DIR = ROOT / "logs"
 LOG_PATH = LOG_DIR / "AgentMissionControl.log"
-APP_VERSION = "Foundation v0.5"
-SCHEMA_VERSION = 5
+APP_VERSION = "Foundation v0.6"
+SCHEMA_VERSION = 6
 SEVERITIES = {"low", "medium", "high", "critical"}
 LIBRARY_STATUSES = {"draft", "approved", "deprecated", "archived"}
 QUARANTINE_REVIEW_STATUSES = {"staged", "reviewed", "approved_for_library", "rejected"}
 NEURAL_ACCESS_TYPES = {"search", "retrieval", "knowledge_upload"}
 LEARNING_PROPOSAL_STATUSES = {"proposed", "approved", "rejected", "applied"}
+LEARNING_SYSTEM_STATUSES = {"standby", "active", "locked", "disabled"}
 VAULT_FILENAMES = {
     "azari": "Azari.sqlite",
     "astra": "Astra.sqlite",
@@ -368,6 +369,19 @@ def init_library_db(path: Path) -> None:
                 created_at TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS learning_systems (
+                system_id TEXT PRIMARY KEY,
+                agent_id TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'standby',
+                purpose TEXT NOT NULL,
+                allowed_actions TEXT NOT NULL DEFAULT 'propose_only',
+                guardrails TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                notes TEXT
+            );
+
             CREATE TABLE IF NOT EXISTS neural_access_sessions (
                 session_id TEXT PRIMARY KEY,
                 agent_id TEXT NOT NULL,
@@ -430,6 +444,22 @@ def init_library_db(path: Path) -> None:
             "INSERT OR IGNORE INTO neural_access_routes (route_id, name, purpose, status, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)",
             ("neural-access-placeholder", "Neural Access Placeholder", "Future retrieval/access hook only.", "placeholder", "No embeddings or neural retrieval in this phase.", now),
         )
+        learning_systems = [
+            ("learn-azari", "azari", "Azari Learning", "standby", "Research and reasoning learning proposals for Azari.", "Canonical Azari is not overwritten. Learning proposes only."),
+            ("learn-astra", "astra", "Astra Learning", "standby", "Outreach, content, and social workflow learning proposals for Astra.", "Learning proposes only. Library updates require user approval."),
+            ("learn-continuity", "continuity-agent", "Continuity Learning", "standby", "Continuity, coherence, handoff, and project memory learning proposals.", "Learning proposes only. Observer logs every proposal."),
+            ("learn-experimental", "experimental-clone", "Experimental Learning", "locked", "Placeholder for future isolated experimental learning.", "Locked while Experimental Clone remains inactive. No proposals accepted."),
+        ]
+        for system in learning_systems:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO learning_systems (
+                    system_id, agent_id, name, status, purpose, allowed_actions,
+                    guardrails, created_at, updated_at, notes
+                ) VALUES (?, ?, ?, ?, ?, 'propose_only', ?, ?, ?, ?)
+                """,
+                (*system, now, now, "No model training, embeddings, archive learning, or autonomous memory writes."),
+            )
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
@@ -899,7 +929,7 @@ def foundation_map(db_path: Path = DB_PATH) -> dict:
             {"name": "Observer Database", "kind": "database", "path": str(observer_db_path(db_path)), "purpose": "Decisions, drift, lineage, influences, and event history."},
             {"name": "Quarantine Database", "kind": "database", "path": str(quarantine_db_path(db_path)), "purpose": "Unverified imports and candidate material before approval."},
             {"name": "Agent Vaults", "kind": "database-set", "path": str(agent_vault_dir(db_path)), "purpose": "Separate per-agent notes, boundaries, preferences, and memory candidates."},
-            {"name": "Learning Layer", "kind": "proposal-system", "path": str(library_db_path(db_path)), "purpose": "Future assisted learning proposals only. User approval required before Library changes."},
+            {"name": "Learning Layer", "kind": "per-agent proposal systems", "path": str(library_db_path(db_path)), "purpose": "Azari, Astra, Continuity, and Experimental learning systems. They propose only; user approval is required before Library changes."},
             {"name": "Neural Access Layer", "kind": "controlled-access", "path": str(library_db_path(db_path)), "purpose": "Logged Library search, retrieval, attribution, citation, and source tracking."},
             {"name": "Export / Continuity Systems", "kind": "system", "path": str(db_path), "purpose": "Reports, continuity packets, backups, and handoffs."},
         ],
@@ -916,7 +946,7 @@ def schema_manifest(db_path: Path = DB_PATH) -> dict:
     init_foundation_databases(db_path)
     purpose_by_db = {
         "mission_control": "Control console registry, tasks, handoffs, messages, metrics, and UI state.",
-        "library_core": "Approved shared knowledge, controlled Neural Access logs, knowledge upload requests, and Learning Layer proposals.",
+        "library_core": "Approved shared knowledge, controlled Neural Access logs, knowledge upload requests, per-agent Learning systems, and Learning Layer proposals.",
         "observer": "Decisions, drift, lineage, influence, and event history.",
         "quarantine": "Unverified imports, candidate memories, and staged experimental information.",
     }
@@ -1486,21 +1516,27 @@ def list_learning(params: dict[str, list[str]] | None = None, db_path: Path = DB
     agent_id = params.get("agent_id", [""])[0]
     status = params.get("status", [""])[0]
     with connect(library_db_path(db_path)) as conn:
+        systems = rows(conn, "SELECT * FROM learning_systems ORDER BY name")
         proposals = rows(conn, "SELECT * FROM learning_proposals ORDER BY created_at DESC LIMIT 100")
         uploads = rows(conn, "SELECT * FROM knowledge_upload_requests ORDER BY created_at DESC LIMIT 100")
     if agent_id:
+        systems = [item for item in systems if item["agent_id"] == agent_id]
         proposals = [item for item in proposals if item["agent_id"] == agent_id]
         uploads = [item for item in uploads if item["agent_id"] == agent_id]
     if status:
         proposals = [item for item in proposals if item["status"] == status]
         uploads = [item for item in uploads if item["status"] == status]
-    return {"proposals": proposals, "upload_requests": uploads}
+    return {"systems": systems, "proposals": proposals, "upload_requests": uploads}
 
 
 def create_learning_proposal(data: dict, db_path: Path = DB_PATH) -> dict:
     proposal_id = new_id("learn")
     now = utc_now()
+    agent_id = data.get("agent_id", "continuity-agent")
     with connect(library_db_path(db_path)) as conn:
+        system = row(conn, "SELECT * FROM learning_systems WHERE agent_id = ?", (agent_id,))
+        if system and system["status"] in {"locked", "disabled"}:
+            raise ValueError(f"{system['name']} is {system['status']} and cannot accept proposals.")
         conn.execute(
             """
             INSERT INTO learning_proposals (
@@ -1510,7 +1546,7 @@ def create_learning_proposal(data: dict, db_path: Path = DB_PATH) -> dict:
             """,
             (
                 proposal_id,
-                data.get("agent_id", "continuity-agent"),
+                agent_id,
                 data["title"],
                 data.get("proposal_type", "learning"),
                 data["summary"],

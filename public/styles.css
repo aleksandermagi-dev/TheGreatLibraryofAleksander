@@ -444,6 +444,16 @@ label {
   border-color: rgba(179, 58, 58, 0.55);
 }
 
+.learning-system.locked,
+.learning-system.disabled {
+  border-left: 4px solid var(--red);
+}
+
+.learning-system.standby,
+.learning-system.active {
+  border-left: 4px solid var(--green);
+}
+
 .event-meta {
   font-size: 12px;
   line-height: 1.35;
