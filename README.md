@@ -77,6 +77,8 @@ If the database already exists when the server starts, a backup is written to `d
 - Learning proposal queue for agent-specific assisted learning ideas, with no model training, embeddings, autonomous Library writes, or memory mutation
 - Knowledge upload requests that stay proposed until reviewed/applied
 - Handoff packets, notes, tasks, and group/direct coordination messages
+- Control Center roll-call report: "Okay everyone, report."
+- Alert summaries from high severity and drift Observer events
 - Agent profile editing with clone activation guardrails
 - Manual observer event logging from the dashboard
 - Visible task, note, handoff, message, vault, and attractor history panels

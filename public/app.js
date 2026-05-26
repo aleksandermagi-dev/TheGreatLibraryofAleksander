@@ -7,6 +7,7 @@ let vaults = { vaults: [] };
 let currentVaultDetail = null;
 let neuralAccess = { sessions: [], results: [] };
 let learningState = { systems: [], proposals: [], upload_requests: [] };
+let controlReport = null;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => Array.from(document.querySelectorAll(selector));
@@ -38,6 +39,7 @@ function selectedAgent() {
 function render() {
   renderAgents();
   renderOverview();
+  renderControlCenter();
   renderGuardrails();
   renderFoundationMap();
   renderDatabaseHealth();
@@ -168,6 +170,53 @@ function renderOverview() {
   $("#identityStability").textContent = metric.identity_stability || "medium";
   $("#traceQuality").textContent = metric.source_trace_quality || "medium";
   $("#statusDot").className = `dot ${agent.enabled ? agent.status : "inactive"}`;
+}
+
+function renderControlCenter() {
+  if (!controlReport) {
+    $("#controlSummary").innerHTML = `<p class="event-meta">Ask the workshop for a report.</p>`;
+    $("#controlAgents").innerHTML = `<p class="event-meta">Agent reports will appear here.</p>`;
+    $("#controlObserver").innerHTML = `<p class="event-meta">Observer stability notes will appear here.</p>`;
+    return;
+  }
+  const summary = controlReport.summary;
+  $("#controlSummary").innerHTML = [
+    ["Agents", summary.agent_count],
+    ["Active Tasks", summary.active_tasks],
+    ["Open Handoffs", summary.open_handoffs],
+    ["Alerts", summary.alerts],
+    ["Guardrails", summary.guardrails],
+  ]
+    .map(([label, value]) => `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`)
+    .join("");
+  $("#controlAgents").innerHTML = controlReport.agents
+    .map((agent) => {
+      const task = agent.current_task?.title || "Standing by";
+      const handoff = agent.next_handoff?.title || "None queued";
+      return `
+        <article class="message">
+          <strong>${escapeHtml(agent.name)} · ${escapeHtml(agent.status)}</strong>
+          <p>${escapeHtml(task)}</p>
+          <div class="event-meta">Handoff: ${escapeHtml(handoff)} · Drift ${escapeHtml(agent.drift_score)} / Continuity ${escapeHtml(agent.continuity_score)} · Stability ${escapeHtml(agent.stability)}</div>
+        </article>
+      `;
+    })
+    .join("");
+  const observer = controlReport.observer;
+  const alerts = controlReport.alerts.length
+    ? controlReport.alerts.map((alert) => `<p>${escapeHtml(alert.severity)} · ${escapeHtml(alert.event_summary)}</p>`).join("")
+    : `<p>No high severity or drift alerts.</p>`;
+  $("#controlObserver").innerHTML = `
+    <article class="message">
+      <strong>Observer System</strong>
+      <p>Tracks what happened, why it happened, source of change, influence, drift, continuity, and stability.</p>
+      <div class="event-meta">Guardrails ${escapeHtml(observer.stability.guardrails)} · Alerts ${escapeHtml(observer.stability.alert_count)}</div>
+    </article>
+    <article class="message">
+      <strong>Alerts</strong>
+      ${alerts}
+    </article>
+  `;
 }
 
 function renderObserverFeed() {
@@ -750,6 +799,7 @@ function bindExports() {
   });
   $("#runIntegrity").addEventListener("click", loadIntegrity);
   $("#runSearch").addEventListener("click", runSearch);
+  $("#everyoneReport").addEventListener("click", loadControlReport);
   $("#searchLibrary").addEventListener("click", loadLibrary);
   $("#runNeuralSearch").addEventListener("click", runNeuralSearch);
   $("#learningFilterAgent").addEventListener("change", loadLearning);
@@ -774,6 +824,12 @@ function preserveSelect(selector, html) {
 async function loadPacketPreview() {
   const preview = await api("/api/packet-preview");
   $("#packetPreview").textContent = preview.markdown;
+}
+
+async function loadControlReport() {
+  controlReport = await api("/api/control-center/report", { method: "POST", body: "{}" });
+  renderControlCenter();
+  await refresh();
 }
 
 async function runSearch() {
@@ -909,6 +965,10 @@ bindForms();
 bindExports();
 refresh().then(() => {
   loadPacketPreview();
+  api("/api/control-center/report").then((report) => {
+    controlReport = report;
+    renderControlCenter();
+  });
   loadHealth();
   loadDatabaseHealth();
   loadIntegrity();

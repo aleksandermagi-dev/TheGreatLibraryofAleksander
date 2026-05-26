@@ -385,6 +385,39 @@ class MissionControlTests(unittest.TestCase):
                 self.db_path,
             )
 
+    def test_control_center_report_rolls_up_agents_observer_and_alerts(self):
+        app.create_task({"agent_id": "azari", "title": "Run research roll call"}, self.db_path)
+        app.add_observer_event(
+            {
+                "agent_id": "azari",
+                "event_type": "drift_detected",
+                "event_summary": "Drift check needs review.",
+                "severity": "high",
+                "drift_flag": True,
+                "continuity_anchor": "observer stability",
+            },
+            self.db_path,
+        )
+        report = app.control_center_report(self.db_path)
+        self.assertEqual(report["prompt"], "Okay everyone, report.")
+        self.assertEqual(report["summary"]["active_tasks"], 1)
+        self.assertEqual(report["summary"]["alerts"], 1)
+        self.assertIn("what_happened", report["observer"])
+        azari = next(agent for agent in report["agents"] if agent["agent_id"] == "azari")
+        self.assertEqual(azari["current_task"]["title"], "Run research roll call")
+
+    def test_control_center_report_audit_logs_observer_event(self):
+        before = len(app.get_state(self.db_path)["events"])
+        app.control_center_report(self.db_path, audit=True)
+        after = app.get_state(self.db_path)["events"]
+        self.assertEqual(len(after), before + 1)
+        self.assertEqual(after[0]["continuity_anchor"], "control center report")
+
+    def test_control_center_markdown_export(self):
+        report = app.markdown_report("control-center", self.db_path)
+        self.assertIn("# Agent Mission Control Control Center", report)
+        self.assertIn("## Observer System", report)
+
 
 if __name__ == "__main__":
     unittest.main()

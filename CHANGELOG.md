@@ -1,5 +1,9 @@
 # Changelog
 
+## Foundation v0.7
+
+- Added Control Center roll-call reports, alert summaries, Observer stability context, and Markdown export for "Okay everyone, report."
+
 ## Foundation v0.6
 
 - Added per-agent Learning Layer systems for Azari, Astra, Continuity, and locked Experimental Learning.

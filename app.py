@@ -22,7 +22,7 @@ DB_PATH = DATA_DIR / "mission_control.sqlite"
 PUBLIC_DIR = BUNDLE_ROOT / "public"
 LOG_DIR = ROOT / "logs"
 LOG_PATH = LOG_DIR / "AgentMissionControl.log"
-APP_VERSION = "Foundation v0.6"
+APP_VERSION = "Foundation v0.7"
 SCHEMA_VERSION = 6
 SEVERITIES = {"low", "medium", "high", "critical"}
 LIBRARY_STATUSES = {"draft", "approved", "deprecated", "archived"}
@@ -809,6 +809,93 @@ def guardrail_status(db_path: Path = DB_PATH) -> dict:
         "latest_backup": latest_backup(db_path),
         "recent_events": recent_guardrails,
     }
+
+
+def control_center_report(db_path: Path = DB_PATH, audit: bool = False) -> dict:
+    state = get_state(db_path)
+    agents = []
+    alerts = [
+        event for event in state["events"]
+        if event["severity"] in {"high", "critical"} or event["drift_flag"]
+    ][:12]
+    for agent in state["agents"]:
+        metric = state["metrics"].get(agent["agent_id"], {})
+        tasks = [task for task in state["tasks"] if task["agent_id"] == agent["agent_id"]]
+        active_task = next((task for task in tasks if task["status"] == "active"), None)
+        handoff = next((item for item in state["handoffs"] if item["agent_id"] == agent["agent_id"]), None)
+        events = [event for event in state["events"] if event["agent_id"] == agent["agent_id"]]
+        outputs = [
+            message for message in state["messages"]
+            if message["recipient"] in {agent["agent_id"], "all"}
+        ][:3]
+        drift_events = [event for event in events if event["drift_flag"] or event["event_type"] == "drift_detected"]
+        continuity_events = [event for event in events if event.get("continuity_anchor")]
+        agents.append(
+            {
+                "agent_id": agent["agent_id"],
+                "name": agent["name"],
+                "role": agent["role"],
+                "status": "disabled" if not agent["enabled"] else agent["status"],
+                "current_task": active_task,
+                "recent_outputs": outputs,
+                "next_handoff": handoff,
+                "drift_score": metric.get("drift_score", 0),
+                "continuity_score": metric.get("continuity_score", 50),
+                "stability": metric.get("identity_stability", "medium"),
+                "observer_notes": {
+                    "recent_events": events[:5],
+                    "drift_events": drift_events[:5],
+                    "continuity_anchors": continuity_events[:5],
+                },
+            }
+        )
+    observer = {
+        "what_happened": state["events"][:10],
+        "why_it_happened": [
+            event for event in state["events"]
+            if event.get("source_context") or event.get("influence_source") or event.get("notes")
+        ][:10],
+        "source_of_change": [
+            event for event in state["events"]
+            if event.get("source_context") or event["event_type"] in {"architecture_changed", "tool_used", "decision_made"}
+        ][:10],
+        "influence": [event for event in state["events"] if event.get("influence_source")][:10],
+        "drift": [event for event in state["events"] if event["drift_flag"] or event["event_type"] == "drift_detected"][:10],
+        "continuity": [event for event in state["events"] if event.get("continuity_anchor")][:10],
+        "stability": {
+            "guardrails": state["guardrails"]["overall"],
+            "alert_count": len(alerts),
+            "high_or_critical_count": len([event for event in alerts if event["severity"] in {"high", "critical"}]),
+        },
+    }
+    report = {
+        "generated_at": utc_now(),
+        "prompt": "Okay everyone, report.",
+        "summary": {
+            "agent_count": len(state["agents"]),
+            "active_tasks": len([task for task in state["tasks"] if task["status"] == "active"]),
+            "open_handoffs": len([handoff for handoff in state["handoffs"] if handoff["status"] == "open"]),
+            "alerts": len(alerts),
+            "guardrails": state["guardrails"]["overall"],
+        },
+        "agents": agents,
+        "alerts": alerts,
+        "observer": observer,
+        "continuity_packet": packet_preview(db_path)["markdown"],
+    }
+    if audit:
+        add_observer_event(
+            {
+                "event_type": "tool_used",
+                "event_summary": "Control Center report generated.",
+                "source_context": report["prompt"],
+                "confidence": "high",
+                "severity": "medium" if not alerts else "high",
+                "continuity_anchor": "control center report",
+            },
+            db_path,
+        )
+    return report
 
 
 def health_status(db_path: Path = DB_PATH) -> dict:
@@ -2049,6 +2136,37 @@ def markdown_report(kind: str, db_path: Path = DB_PATH) -> str:
                 "- Experimental clone remains inactive and isolated.",
             ]
         )
+    if kind == "control-center":
+        report = control_center_report(db_path)
+        lines.append("## Summary")
+        for key, value in report["summary"].items():
+            lines.append(f"- {key.replace('_', ' ').title()}: {value}")
+        lines.append("")
+        lines.append("## Agent Reports")
+        for agent in report["agents"]:
+            task = agent["current_task"]["title"] if agent["current_task"] else "Standing by"
+            handoff = agent["next_handoff"]["title"] if agent["next_handoff"] else "None queued"
+            lines.extend(
+                [
+                    f"### {agent['name']}",
+                    f"- Status: {agent['status']}",
+                    f"- Current task: {task}",
+                    f"- Next handoff: {handoff}",
+                    f"- Drift / Continuity: {agent['drift_score']} / {agent['continuity_score']}",
+                    f"- Stability: {agent['stability']}",
+                    "",
+                ]
+            )
+        lines.append("## Alerts")
+        if report["alerts"]:
+            for alert in report["alerts"]:
+                lines.append(f"- {alert['timestamp']} `{alert['severity']}` {alert['event_summary']}")
+        else:
+            lines.append("- No high severity or drift alerts.")
+        lines.append("")
+        lines.append("## Observer System")
+        lines.append("- Tracks what happened, why it happened, source of change, influence, drift, continuity, and stability.")
+        lines.append("- Purpose: prevent telephone-game effects while preserving lineage and history.")
     if kind == "daily-snapshot":
         return daily_snapshot(db_path)
     return "\n".join(lines).strip() + "\n"
@@ -2117,6 +2235,9 @@ class MissionControlHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/packet-preview":
             self.send_json(packet_preview())
             return
+        if parsed.path == "/api/control-center/report":
+            self.send_json(control_center_report())
+            return
         if parsed.path == "/api/search":
             self.send_json(search_records(parse_qs(parsed.query)))
             return
@@ -2155,6 +2276,7 @@ class MissionControlHandler(SimpleHTTPRequestHandler):
                 "/api/neural-access/search": neural_search,
                 "/api/neural-access/uploads": create_knowledge_upload_request,
                 "/api/learning/proposals": create_learning_proposal,
+                "/api/control-center/report": lambda _data: control_center_report(audit=True),
             }
             if parsed.path.startswith("/api/neural-access/uploads/") and parsed.path.endswith("/review"):
                 upload_id = parsed.path.removeprefix("/api/neural-access/uploads/").removesuffix("/review").strip("/")

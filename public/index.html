@@ -26,6 +26,7 @@
         </div>
         <div class="top-actions">
           <button data-export="continuity-packet">Export Packet</button>
+          <button id="everyoneReport">Everyone Report</button>
           <button id="previewPacket">Preview Packet</button>
           <button data-export="observer-summary">Observer Summary</button>
           <button data-export="drift-report">Drift Report</button>
@@ -33,6 +34,21 @@
           <button data-export="schema-manifest">Schema Manifest</button>
           <button id="backupDb">Backup DB</button>
           <button id="exportJson">JSON Export</button>
+        </div>
+      </section>
+
+      <section class="panel control-center-panel">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Control Center</p>
+            <h3>Okay everyone, report.</h3>
+          </div>
+          <button data-export="control-center">Export Report</button>
+        </div>
+        <div id="controlSummary" class="metric-strip"></div>
+        <div class="control-grid">
+          <div id="controlAgents" class="compact-feed"></div>
+          <div id="controlObserver" class="compact-feed"></div>
         </div>
       </section>
 

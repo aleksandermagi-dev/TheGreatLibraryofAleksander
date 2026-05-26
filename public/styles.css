@@ -238,6 +238,7 @@ label {
 
 .foundation-panel,
 .vault-panel,
+.control-center-panel,
 .learning-panel {
   margin-bottom: 14px;
 }
@@ -380,7 +381,8 @@ label {
 }
 
 .command-grid,
-.lower-grid {
+.lower-grid,
+.control-grid {
   display: grid;
   gap: 14px;
 }
@@ -392,6 +394,11 @@ label {
 .lower-grid {
   grid-template-columns: repeat(2, minmax(280px, 1fr));
   margin-top: 14px;
+}
+
+.control-grid {
+  grid-template-columns: minmax(320px, 1.2fr) minmax(280px, 0.8fr);
+  margin-top: 12px;
 }
 
 .panel {
@@ -580,6 +587,7 @@ label {
   .access-grid,
   .command-grid,
   .lower-grid,
+  .control-grid,
   .search-controls,
   .learning-grid,
   .advanced-grid,
