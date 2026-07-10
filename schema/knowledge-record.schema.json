@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gloa.local/schema/knowledge-record.schema.json",
+  "title": "Great Library knowledge record",
+  "type": "object",
+  "required": [
+    "id", "title", "record_type", "status", "classification", "authors",
+    "source_ids", "created_at", "updated_at", "confidence", "reviewed_by",
+    "authority_basis", "allowed_consumers", "allowed_purposes", "prohibited_uses", "tags",
+    "projects", "supersedes"
+  ],
+  "properties": {
+    "id": {"type": "string", "pattern": "^kno-[a-z0-9-]+$"},
+    "title": {"type": "string", "minLength": 1},
+    "record_type": {"enum": ["principle", "research", "implementation", "lesson", "failure-analysis", "blueprint", "idea", "source-note"]},
+    "status": {"enum": ["proposal", "published", "superseded", "retracted", "archived"]},
+    "classification": {"enum": ["shared", "restricted", "private", "vault-classified"]},
+    "authors": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "source_ids": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^src-[a-z0-9-]+$"}},
+    "created_at": {"type": "string", "format": "date"},
+    "updated_at": {"type": "string", "format": "date"},
+    "confidence": {"enum": ["low", "medium", "high", "mixed", "unknown"]},
+    "reviewed_by": {"const": "aleks"},
+    "authority_basis": {"type": "string", "minLength": 1},
+    "allowed_consumers": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "allowed_purposes": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "prohibited_uses": {"type": "array", "items": {"type": "string"}},
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "projects": {"type": "array", "items": {"type": "string"}},
+    "supersedes": {"type": "array", "items": {"type": "string"}}
+  },
+  "additionalProperties": true
+}

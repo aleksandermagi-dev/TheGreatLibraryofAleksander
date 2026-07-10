@@ -1,12 +1,20 @@
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+
+# Generated Library indexes and local caches.
+.library-cache/
+indexes/catalog.json
+indexes/catalog.md
+
+# The Private Vault boundary is local-only. Only its policy files are tracked.
+private-vault/**
+!private-vault/.gitignore
+!private-vault/README.md
+
+# Legacy Mission Control runtime artifacts. Preserved locally, not canonical.
+data/
+dist/
+logs/
 build/
 AgentMissionControl.spec
-logs/
-dist/
-dist/logs/
-data/*.sqlite
-data/*.sqlite-*
-data/backups/
-data/agent_vaults/
-data/recovery_bundles/

@@ -1,33 +1,18 @@
 # Changelog
 
-## Foundation v0.7.1
+## Library Foundation v1.0.0 — 2026-07-10
 
-- Stabilized database health reporting so latest backups are scoped to the matching database file.
+- Reshaped the repository from Agent Mission Control into the Great Library.
+- Established the separation between shared knowledge and personal continuity.
+- Made portable Markdown/YAML records the canonical knowledge format.
+- Added source, provenance, authority, classification, correction, and use-law
+  contracts.
+- Added proposal-only interfaces for agents and the future CA agent.
+- Added deterministic validation, indexing, and shared-only query tooling.
+- Added a Git-ignored Private Vault boundary for sensitive material.
+- Preserved the retired Mission Control implementation in Git history.
 
-## Foundation v0.7
+## Retired Mission Control foundation
 
-- Added Control Center roll-call reports, alert summaries, Observer stability context, and Markdown export for "Okay everyone, report."
-
-## Foundation v0.6
-
-- Added per-agent Learning Layer systems for Azari, Astra, Continuity, and locked Experimental Learning.
-
-## Foundation v0.5
-
-- Added controlled Neural Access sessions, cited Library retrieval results, knowledge upload requests, and proposal-only Learning Layer workflows.
-
-## Foundation v0.4
-
-- Added database integrity checks, schema manifest export, recovery bundles, recovery status, quarantine review workflow, vault boundaries, and broader write auditing.
-
-## Foundation v0.3
-
-- Split the foundation into control, Library Core, Observer, Quarantine, and per-agent vault databases.
-
-## Foundation v0.2
-
-- Added chat-style agent room, continuity packet preview, guardrail dashboard, search, backup/export controls, and advanced diagnostics.
-
-## Foundation v0.1
-
-- Created the first Agent Mission Control foundation with SQLite registry, observer events, quarantine vault, attractors, tasks, handoffs, notes, and local browser UI.
+Versions `v0.1` through `v0.7.1` remain available in repository history ending
+at commit `fbc0cdc`.

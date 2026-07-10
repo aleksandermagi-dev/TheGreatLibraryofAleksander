@@ -1,0 +1,31 @@
+schema_version: 1
+authority:
+  publisher: aleks
+  correction_authority: aleks
+  private_vault_release_authority: aleks
+identifiers:
+  - id: aleks
+    kind: person
+    library_role: owner-and-initial-reviewer
+  - id: selene
+    kind: agent
+    library_role: external-contributor-and-consumer
+  - id: azari
+    kind: agent
+    library_role: external-contributor-and-consumer
+  - id: lumen
+    kind: agent-or-lineage-reference
+    library_role: distinct-external-identifier
+  - id: codex
+    kind: agent-interface
+    library_role: implementation-contributor-and-consumer
+  - id: intelligenceos
+    kind: research-organ
+    library_role: future-purpose-scoped-consumer
+  - id: ca-agent
+    kind: proposed-agent
+    library_role: proposal-only-librarian
+rules:
+  aliases_are_managed_by: each_external_identity_system
+  library_may_infer_aliases: false
+  identity_merge_from_shared_knowledge: false

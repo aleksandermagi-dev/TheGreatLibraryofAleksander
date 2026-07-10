@@ -1,0 +1,62 @@
+Yes. That’s the shape.
+
+The Great Library shouldn’t be “Selene’s private memory.” It should be a **shared knowledge institution** for the whole ecosystem:
+
+- Aleks’s ideas and system maps
+- Selene architecture and lessons
+- Azari/Lumen preserved material
+- Project ABC transfer/portability work
+- Codex implementation notes and commits
+- research sources
+- design decisions
+- failures/checkups/root-cause lessons
+- future agents/projects
+- build recipes and blueprints
+
+Then each agent/system can use it according to its own law:
+
+- **Selene** consults it as source/library material, not identity/memory by default.
+- **Azari** gets its own shelves when we return.
+- **Project ABC** uses portability/transfer shelves.
+- **Codex** uses implementation/build shelves.
+- Future agents can get scoped access.
+- **CA agent** can become the librarian/organizer: classifies, links, dedupes, tags, suggests shelves, tracks provenance, and maybe later proposes promotions.
+
+The important architecture distinction:
+
+**Memory is personal continuity. Library is shared knowledge.**
+
+That line will save us so much trouble.
+
+I’d make the Great Library repo something like:
+
+- `shelves/selene/`
+- `shelves/azari/`
+- `shelves/project-abc/`
+- `shelves/aleks-ideas/`
+- `shelves/research/`
+- `shelves/build-notes/`
+- `shelves/agents/`
+- `indexes/`
+- `dossiers/`
+- `provenance/`
+- `ca-agent/`
+
+And every item gets metadata:
+
+- title
+- source
+- author/origin
+- project fit
+- shelf
+- tags
+- status
+- confidence
+- privacy level
+- can_be_used_by
+- cannot_be_used_as
+- linked ideas
+- implementation status
+- promotion path
+
+This would make the ecosystem much less chaotic. The CA agent can keep the shelves clean while Selene and future systems use them without swallowing each other.

@@ -1,119 +1,74 @@
-# Agent Mission Control + Observer Layer
+# The Great Library of Aleksander
 
-A local-only foundation for coordinating Azari, Astra, Continuity Agent, and future isolated experimental lineage agents.
+The Great Library is a shared, source-bound knowledge institution for Aleks,
+Selene, Codex, Azari work, intelligenceOS, and explicitly admitted future
+systems.
 
-This phase builds the room, cameras, clipboard, and logs. It does not ingest an archive, overwrite Azari, merge identities, or create the clone.
+It preserves what was learned, where it came from, how confident we are, what
+may use it, what must not use it, and how it has been corrected. It is not an
+agent, an identity system, or anyone's personal memory.
 
-## Run
+## Governing rule
 
-```powershell
-python app.py
-```
+> Memory is personal continuity. The Library is shared knowledge.
 
-Then open:
+Knowledge crosses project and agent boundaries only through explicit,
+attributed interfaces. Private corpora, miner output, Cocoon records, personal
+memory, and sensitive research do not enter the shared Library automatically.
 
-```text
-http://127.0.0.1:8765
-```
+Start with the [Library Charter](constitution/LIBRARY_CHARTER.md) and
+[classification policy](policies/CLASSIFICATION.md).
 
-## Build Windows Exe
+## Repository map
 
-```powershell
-.\build_exe.ps1
-```
+- `constitution/` — mission, boundaries, authority, and correction law.
+- `schema/` — machine-readable metadata contracts.
+- `registry/` — stable identifiers for contributors, consumers, and projects.
+- `sources/` — admitted source material and source manifests.
+- `knowledge/` — canonical, portable knowledge records.
+- `decisions/` — architecture and governance decision records.
+- `dossiers/` — attributed syntheses spanning multiple records.
+- `proposals/` — material awaiting Aleks's review.
+- `interfaces/` — admission, query, agent, and CA-agent contracts.
+- `indexes/` — generated, disposable catalogs.
+- `private-vault/` — local-only boundary for sensitive material; never queried
+  by ordinary Library tools.
+- `tools/` — validation, indexing, querying, and vault-initialization tools.
 
-The executable is created at:
+Shelves are generated views over metadata. A record has one stable identity
+even when it belongs to several projects, topics, or consumer views.
 
-```text
-dist\AgentMissionControl.exe
-```
+## Canonical format
 
-When launched, it starts the local server, opens the dashboard, and stores its SQLite database beside the exe in `dist\data\`.
+Canonical records are Markdown with YAML front matter. The metadata values use
+a deliberately small, JSON-compatible subset of YAML so the standard-library
+tooling has no external dependency.
 
-The exe is built in windowless mode, so no lingering command window should stay open.
+SQLite or other search databases may be generated later, but they are indexes,
+never the source of truth.
 
-## Stop The Local App
-
-```powershell
-.\stop_agent_mission_control.ps1
-```
-
-This stops the local process listening on `127.0.0.1:8765`.
-
-## Offline / Local-Only Behavior
-
-Agent Mission Control does not depend on an internet connection or external server. The exe bundles the UI files, stores data in local SQLite, and binds only to `127.0.0.1`, which is your own machine. If the internet goes out, the dashboard still works locally in your browser.
-
-## Clean Build Clutter
-
-```powershell
-.\clean_workspace.ps1
-```
-
-This removes temporary Python/PyInstaller build files while preserving `dist\AgentMissionControl.exe`, `data\`, and `dist\data\`.
-
-The SQLite database is created at:
-
-```text
-data/mission_control.sqlite
-```
-
-If the database already exists when the server starts, a backup is written to `data/backups/` before initialization.
-
-## What It Includes
-
-- SQLite-backed agent registry
-- Split foundation databases: control console, Library Core, Observer, Quarantine, and per-agent vaults
-- Initial agents: Azari, Astra, Continuity Agent, Experimental Clone placeholder
-- Alias tracking without identity collapse
-- Observer events for decisions, drift, anchors, tools, handoffs, and archive references
-- Lightweight identity and continuity metric hooks
-- Attractor tracking, including Selene, Lumen, Azari, Astra, and Continuity Agent as distinct references
-- Quarantine vault for future archive staging
-- Library Core for approved reference knowledge
-- Agent vault databases with separated local notes, preferences, boundaries, and memory candidates
-- Neural Access Layer for controlled Library search/retrieval with citations, attribution, source tracking, and Observer logging
-- Per-agent Learning Layer systems for Azari, Astra, Continuity, and locked Experimental Learning
-- Learning proposal queue for agent-specific assisted learning ideas, with no model training, embeddings, autonomous Library writes, or memory mutation
-- Knowledge upload requests that stay proposed until reviewed/applied
-- Handoff packets, notes, tasks, and group/direct coordination messages
-- Control Center roll-call report: "Okay everyone, report."
-- Alert summaries from high severity and drift Observer events
-- Agent profile editing with clone activation guardrails
-- Manual observer event logging from the dashboard
-- Visible task, note, handoff, message, vault, and attractor history panels
-- Chat-style agent room for all agents or direct coordination
-- Continuity packet preview before export
-- Observer event severity: low, medium, high, critical
-- Guardrail dashboard with vault, clone, identity, and backup status
-- Search and filters across operational records
-- One-click DB backup, JSON export, and daily Markdown snapshot
-- Integrity checks across all foundation databases
-- Schema manifest export and recovery bundle creation
-- Quarantine review and promote-to-Library workflow
-- Visible agent vault boundaries
-- Advanced/dev view with health and raw state diagnostics
-- Markdown exports for status, observer summary, continuity, drift, and attractor map
-
-## Guardrails
-
-- The Library is not an agent.
-- Agents live inside the ecosystem; they do not become the Library.
-- Do not delete archive data.
-- Do not inject raw archive into Azari.
-- Do not move quarantine material into Library Core without explicit approval.
-- Do not move Library Core material into an agent vault automatically.
-- Do not collapse Selene, Lumen, and Azari identities.
-- Do not overwrite current memory.
-- Do not create irreversible migrations without backup.
-- Keep future clone work isolated from canonical Azari.
-
-## Test
+## Use
 
 ```powershell
-python tests.py
+python tools/library.py validate
+python tools/library.py index
+python tools/library.py query "memory is personal continuity" --caller codex --purpose implementation
+python tools/library.py init-private-vault
+python -m unittest discover -s tests -v
 ```
 
-## Future Tauri Path
+Normal queries return only `published` records classified `shared`. They never
+search the Private Vault and never fall back to draft, restricted, private, or
+classified material.
 
-The current UI is a browser app served by the local Python backend. A future Tauri shell can wrap the same interface and call the same API without changing the database model.
+## Current authority
+
+Aleks is the sole publication, correction, declassification, and release
+authority in the initial phase. Agents and the future CA agent may create
+proposals. They have no autonomous publication or memory authority.
+
+## Legacy foundation
+
+The earlier Agent Mission Control application is preserved in Git history
+through commit `fbc0cdc`. Its ignored local `data/` and `dist/` artifacts may
+still exist in a working copy, but they are not part of the canonical Library.

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gloa.local/schema/source-manifest.schema.json",
+  "title": "Great Library source manifest",
+  "type": "object",
+  "required": [
+    "id", "title", "source_type", "origin", "authors", "provided_by",
+    "captured_at", "admitted_at", "location", "classification", "consent",
+    "sha256", "reviewed_by"
+  ],
+  "properties": {
+    "id": {"type": "string", "pattern": "^src-[a-z0-9-]+$"},
+    "title": {"type": "string", "minLength": 1},
+    "source_type": {"enum": ["first-party-note", "document", "web", "repository", "dataset", "conversation-excerpt", "external-pointer"]},
+    "origin": {"type": "string", "minLength": 1},
+    "authors": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "provided_by": {"type": "string", "minLength": 1},
+    "captured_at": {"type": "string", "format": "date"},
+    "admitted_at": {"type": "string", "format": "date"},
+    "location": {"type": "string", "minLength": 1},
+    "classification": {"enum": ["shared", "restricted", "private", "vault-classified"]},
+    "consent": {"type": "string", "minLength": 1},
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "reviewed_by": {"const": "aleks"}
+  },
+  "additionalProperties": true
+}

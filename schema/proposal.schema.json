@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gloa.local/schema/proposal.schema.json",
+  "title": "Great Library proposal",
+  "type": "object",
+  "required": ["id", "title", "proposal_type", "status", "proposed_by", "created_at", "classification", "source_ids", "review_required_by"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^prp-[a-z0-9-]+$"},
+    "proposal_type": {"enum": ["admission", "correction", "link", "classification", "supersession", "release", "deletion"]},
+    "status": {"enum": ["proposed", "approved", "rejected", "applied"]},
+    "classification": {"const": "shared"},
+    "review_required_by": {"const": "aleks"}
+  },
+  "additionalProperties": true
+}
