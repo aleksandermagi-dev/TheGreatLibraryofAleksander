@@ -1,6 +1,6 @@
 # Agent Mission Control + Observer Layer
 
-A local-only foundation for coordinating Azari, Astra, Continuity Agent, and future isolated experimental lineage agents.
+A local-only foundation for coordinating Azari, Astra, Selene Redline, and future isolated experimental lineage agents.
 
 This phase builds the room, cameras, clipboard, and logs. It does not ingest an archive, overwrite Azari, merge identities, or create the clone.
 
